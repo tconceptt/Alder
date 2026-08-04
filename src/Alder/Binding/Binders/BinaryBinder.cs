@@ -185,7 +185,7 @@ internal static class BinaryBinder
     }
 
     // §12.11: shift-count types that implicitly convert to int
-    private static bool IsShiftCountType(Type type) =>
+    internal static bool IsShiftCountType(Type type) =>
         type == typeof(int) || type == typeof(sbyte) || type == typeof(byte)
         || type == typeof(short) || type == typeof(ushort) || type == typeof(char);
 

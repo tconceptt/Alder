@@ -2,6 +2,7 @@ using Alder.Binding;
 using Alder.Binding.BoundNodes;
 using Alder.Compilation;
 using Alder.Parsing;
+using Alder.Runtime.Semantics;
 using static Alder.Compiled.Compilation.BoundRuntimeMethodCache;
 
 namespace Alder.Compiled.Compilation.Emission.Emitters;
@@ -30,7 +31,8 @@ internal static class CompoundAssignEmitter
                         ctx.EmitBoxed(node.Value),
                         LinqExpression.Constant(promoted.VariableType, typeof(Type)),
                         ctx.ContextParam,
-                        LinqExpression.Constant(ctx.IsChecked))),
+                        LinqExpression.Constant(ctx.IsChecked),
+                        LinqExpression.Constant(node.IsValueConstantExpression))),
                 LinqExpression.Assign(promoted.Variable,
                     EmitHelpers.EnsureTypedExpression(resultVar, promoted.Variable.Type)),
                 promoted.Variable);
@@ -42,7 +44,8 @@ internal static class CompoundAssignEmitter
             LinqExpression.Constant(node.Operator),
             ctx.EmitBoxed(node.Value),
             ctx.ContextParam,
-            LinqExpression.Constant(ctx.IsChecked));
+            LinqExpression.Constant(ctx.IsChecked),
+            LinqExpression.Constant(node.IsValueConstantExpression));
     }
 
     private static bool TryEmitPure(
@@ -57,6 +60,16 @@ internal static class CompoundAssignEmitter
 
         var rhsType = node.Value.StaticType.ClrType;
         if (rhsType == typeof(object))
+            return false;
+
+        // §12.21.4: the pure path elides the runtime conversion check, so it is only allowed for
+        // shapes that are legal without a runtime decision. Deferred constants and illegal shapes
+        // (the latter already rejected by the binder) fall back to the checked runtime call.
+        var legality = CompoundAssignmentLegality.Classify(
+            node.Operator, promoted.VariableType, rhsType, node.Value, node.IsValueConstantExpression);
+        if (legality is CompoundAssignmentLegality.Result.Illegal
+            or CompoundAssignmentLegality.Result.IllegalShiftCount
+            or CompoundAssignmentLegality.Result.LegalWithConstantRangeCheck)
             return false;
 
         var binaryFactory = GetCompoundBinaryFactory(node.Operator, promoted.VariableType, rhsType);

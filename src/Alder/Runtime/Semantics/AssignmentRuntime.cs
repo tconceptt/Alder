@@ -50,11 +50,12 @@ internal static class AssignmentRuntime
         TokenType compoundOperator,
         object? rightValue,
         AlderContext context,
-        bool isChecked)
+        bool isChecked,
+        bool isValueConstantExpression)
     {
         var currentValue = context.Get(name);
         var result = ApplyBinaryOperator(ResolveCompoundBaseOperator(compoundOperator), currentValue, rightValue, context, isChecked);
-        result = ValidateCompoundAssignment(name, result, rightValue, context);
+        result = ValidateCompoundAssignment(name, result, rightValue, context, isValueConstantExpression);
         context.Set(name, result);
         return result;
     }
@@ -201,10 +202,11 @@ internal static class AssignmentRuntime
         object? rightValue,
         Type variableType,
         AlderContext context,
-        bool isChecked)
+        bool isChecked,
+        bool isValueConstantExpression)
     {
         var result = ApplyBinaryOperator(ResolveCompoundBaseOperator(compoundOperator), currentValue, rightValue, context, isChecked);
-        return ValidateCompoundAssignmentLocal(result, rightValue, variableType);
+        return ValidateCompoundAssignmentLocal(result, rightValue, variableType, isValueConstantExpression);
     }
 
     public static object? ApplyIncrementDecrementLocal(
@@ -230,8 +232,8 @@ internal static class AssignmentRuntime
         return value;
     }
 
-    private static object? ValidateCompoundAssignmentLocal(object? result, object? rightValue, Type variableType)
-        => ValidateCompoundAssignmentCore(result, rightValue, variableType);
+    private static object? ValidateCompoundAssignmentLocal(object? result, object? rightValue, Type variableType, bool isValueConstantExpression)
+        => ValidateCompoundAssignmentCore(result, rightValue, variableType, isValueConstantExpression);
 
     private static object? NarrowIncrementResult(string name, object? newValue, AlderContext context)
     {
@@ -313,15 +315,15 @@ internal static class AssignmentRuntime
         };
     }
 
-    public static object? ValidateCompoundAssignment(string name, object? result, object? rightValue, AlderContext context)
+    public static object? ValidateCompoundAssignment(string name, object? result, object? rightValue, AlderContext context, bool isValueConstantExpression)
     {
         if (!context.TryGetVariableType(name, out var varType) || varType == null)
             return result;
 
-        return ValidateCompoundAssignmentCore(result, rightValue, varType);
+        return ValidateCompoundAssignmentCore(result, rightValue, varType, isValueConstantExpression);
     }
 
-    private static object? ValidateCompoundAssignmentCore(object? result, object? rightValue, Type variableType)
+    private static object? ValidateCompoundAssignmentCore(object? result, object? rightValue, Type variableType, bool isValueConstantExpression)
     {
         if (result == null)
             return result;
@@ -332,9 +334,12 @@ internal static class AssignmentRuntime
 
         var underlyingVarType = Nullable.GetUnderlyingType(variableType) ?? variableType;
         var rightType = rightValue?.GetType();
+        // §10.2.11 constant conversions apply only to source-level constants, which the binder
+        // records on the bound node; a variable merely holding an in-range value does not qualify.
         var rhsConvertible = rightType == null || rightType == variableType ||
                              TypeHelpers.CanImplicitlyConvert(rightType, underlyingVarType) ||
-                             IsConstantExpressionConvertible(rightValue, rightType, underlyingVarType);
+                             (isValueConstantExpression &&
+                              IsConstantExpressionConvertible(rightValue, rightType, underlyingVarType));
         var resultConvertible = TypeHelpers.CanImplicitlyConvert(resultType, underlyingVarType);
 
         if (!resultConvertible && !rhsConvertible)

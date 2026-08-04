@@ -8,4 +8,5 @@ internal sealed partial record BoundCompoundAssignExpr(
     TokenType Operator,
     BoundExpr Value,
     BoundType StaticType,
-    int? LocalId = null) : BoundExpr(StaticType);
+    int? LocalId = null,
+    bool IsValueConstantExpression = false) : BoundExpr(StaticType);

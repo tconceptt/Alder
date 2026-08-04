@@ -150,7 +150,7 @@ internal static class BoundRuntimeMethodCache
 
     internal static readonly MethodInfo ApplyCompoundAssignMethod =
         typeof(AssignmentRuntime).GetMethod(nameof(AssignmentRuntime.ApplyCompoundAssign),
-            [typeof(string), typeof(TokenType), typeof(object), typeof(AlderContext), typeof(bool)])!;
+            [typeof(string), typeof(TokenType), typeof(object), typeof(AlderContext), typeof(bool), typeof(bool)])!;
 
     internal static readonly MethodInfo ApplyIncrementDecrementMethod =
         typeof(AssignmentRuntime).GetMethod(nameof(AssignmentRuntime.ApplyIncrementDecrement),
